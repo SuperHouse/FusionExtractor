@@ -9,6 +9,7 @@ fusionextractor/
   __init__.py      # exports FusionProject, PreviewImage, BomEntry, PlacementEntry, FusionExtractorError, FileNotFoundInArchiveError
   f3z.py           # FusionProject dataclass — all extraction logic lives here
   exceptions.py    # FusionExtractorError, FileNotFoundInArchiveError
+  diff.py          # compare(), DesignDiff, format_report(), and the fusion-diff command (main)
 examples/
   extract.py       # runnable example: python examples/extract.py <file.f3z>
 AQS-v4_1.f3z      # sample file for manual testing

@@ -1,5 +1,18 @@
 # Changes
 
+## 1.4.0
+
+- Added `fusionextractor.diff` and the `fusion-diff` command. They compare two
+  revisions of a design: schematic parts (library, device, value, attributes)
+  and nets, board elements (package, value, position, rotation) and signals,
+  and a name-independent count of the pad groups that are joined in each board.
+  Each design can be a `.f3z` file or an EAGLE `.sch` / `.brd` pair.
+- `compare()` returns a `DesignDiff` dataclass for use in scripts, with
+  `is_identical` and `connectivity_identical` properties. `format_report()`
+  gives the text report.
+- `fusion-diff` exits with 0 if there are no differences, 1 if there are
+  differences, and 2 on an error, so that it can be used in CI.
+
 ## 1.3.0
 
 - Added `get_placements()` and the `PlacementEntry` dataclass — parses component

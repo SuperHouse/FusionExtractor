@@ -112,6 +112,89 @@ for preview in proj.get_previews(include_large_images=False):
 
 Extracted preview files are named `{source}__{original_filename}` to avoid collisions when multiple archives contain a `small.png`.
 
+## Comparing two designs: `fusion-diff`
+
+`fusion-diff` compares two revisions of a design and shows which parts, nets and board connections are different.
+Use it to find what changed between two hardware revisions, to make sure that a "layout only" revision has no
+circuit change, or to check a new export after a design review.
+
+```bash
+fusion-diff board-v1.f3z board-v2.f3z
+fusion-diff board-v1 board-v2.f3z        # board-v1.sch + board-v1.brd, compared with a Fusion export
+python -m fusionextractor.diff OLD NEW   # the same, without the installed command
+```
+
+Each design can be:
+
+| Input                  | Example          | Reads                                 |
+|------------------------|------------------|---------------------------------------|
+| A Fusion export        | `board-v2.f3z`   | The schematic and board in the `.f3z` |
+| An EAGLE base name     | `board-v1.2`     | `board-v1.2.sch` and `board-v1.2.brd` |
+| An EAGLE `.sch`/`.brd` | `board-v1.2.sch` | `board-v1.2.sch` and `board-v1.2.brd` |
+
+Exit status: `0` if there are no differences, `1` if there are differences, `2` on an error (for example, a missing
+file).
+
+### The report
+
+A is the first (old) design. B is the second (new) design.
+
+| Section                  | What it shows                                                                                                                                            |
+|--------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| SCHEMATIC PARTS          | Parts removed or added. Changes to library, device set, device (package variant), technology, value and attributes (for example MPN)                     |
+| SCHEMATIC NETS (by name) | Nets removed or added, and the pins `(part, gate, pin)` that each changed net lost (`-`) or gained (`+`)                                                 |
+| BOARD ELEMENTS           | Elements removed or added, changes to library, package or value, and elements that moved or rotated                                                      |
+| BOARD SIGNALS (by name)  | Signals removed or added, and the pads `(element, pad)` that each changed signal lost (`-`) or gained (`+`)                                              |
+| BOARD CONNECTIVITY       | Signal and via counts, and the number of pad groups (the pads that one signal joins) that are identical in A and B. This count does not use signal names |
+
+How to read it:
+
+- **Start with BOARD CONNECTIVITY.** If "only in A" and "only in B" are both 0, the two boards join the same pads
+  together, even if signals have different names.
+- **A renamed net** shows as one removed net and one added net with the same pins. The connectivity count does not
+  change.
+- **A new package with more pads** (for example, a 2-pin button replaced by a 4-pin button) shows as a changed device
+  and package, and the signals gain the new pads.
+- **Automatic net names** such as `N$17` can change between revisions without a circuit change. Look at the pins in
+  the net, not at the name.
+
+Limits:
+
+- The comparison is of connections, not copper. It does not show changes to tracks, polygons, silkscreen, design
+  rules or the board outline. Only the via count is compared.
+- Test points that are parts (TP1, TP2, ...) are compared. Test points that are only vias or pads are not.
+- The report does not tell you if a change is correct. Check each change against the datasheet of the fitted part.
+
+### Library use
+
+```python
+from fusionextractor import compare
+from fusionextractor.diff import format_report
+
+result = compare("board-v1.f3z", "board-v2.f3z")
+print(result.connectivity_identical)   # True if the boards join the same pads together
+print(result.is_identical)             # True if there are no differences of any kind
+for change in result.part_changes:
+    print(change.reference, change.field, change.old, "->", change.new)
+print(format_report(result))
+```
+
+`DesignDiff` fields:
+
+| Field                                                                    | Type                                                                                                  |
+|--------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| `parts_removed`, `parts_added`, `elements_removed`, `elements_added`     | `list[str]` (reference designators)                                                                   |
+| `part_changes`, `element_changes`                                        | `list[FieldChange]` (`reference`, `field`, `old`, `new`; attributes use `field = "attr:NAME"`)        |
+| `nets_removed`, `nets_added`                                             | `dict[str, list[(part, gate, pin)]]`                                                                  |
+| `signals_removed`, `signals_added`                                       | `dict[str, list[(element, pad)]]`                                                                     |
+| `net_changes`, `signal_changes`                                          | `list[ConnectionChange]` (`name`, `removed`, `added`)                                                 |
+| `elements_moved`                                                         | `list[ElementMove]` (`reference`, `old_x`, `old_y`, `old_rotation`, `new_x`, `new_y`, `new_rotation`) |
+| `old_signal_count`, `new_signal_count`, `old_via_count`, `new_via_count` | `int`                                                                                                 |
+| `pad_groups_identical`, `pad_groups_only_old`, `pad_groups_only_new`     | `int`                                                                                                 |
+| `connectivity_identical`, `is_identical`                                 | `bool` (properties)                                                                                   |
+
+`load_design(path)` returns the `(schematic, board)` XML roots for any of the accepted inputs.
+
 ## API reference
 
 ```python

@@ -4,7 +4,7 @@ import pytest
 from pathlib import Path
 
 from fusionextractor import BomEntry, FusionProject, PlacementEntry, FusionExtractorError, FileNotFoundInArchiveError
-from tests.conftest import SAMPLE_F3Z
+from tests.conftest import HAS_ZSTD, SAMPLE_F3Z, THUMBNAIL_SOURCES
 
 
 # ---------------------------------------------------------------------------
@@ -98,12 +98,19 @@ def test_get_previews_excludes_large_images_when_false(project):
 
 def test_get_previews_small_only_count(project):
     previews = project.get_previews(include_large_images=False)
-    assert len(previews) == 3
+    assert len(previews) == len(THUMBNAIL_SOURCES)
 
 
 def test_get_previews_sources(project):
     sources = {p.source for p in project.get_previews(include_large_images=False)}
-    assert sources == {"schematic", "board", "project"}
+    assert sources == THUMBNAIL_SOURCES
+
+
+@pytest.mark.skipif(not HAS_ZSTD, reason="zipfile-zstd is not installed")
+def test_get_previews_3d_model_thumbnail_with_zstd(project):
+    previews = [p for p in project.get_previews(include_large_images=False) if p.source == "3d_model"]
+    assert len(previews) == 1
+    assert previews[0].data.startswith(b"\x89PNG")
 
 
 def test_get_previews_thumbnails_are_png(project):
@@ -243,7 +250,7 @@ def test_extract_previews_to_dir(project, tmp_path):
 
 def test_extract_previews_small_only(project, tmp_path):
     paths = project.extract_previews(tmp_path, include_large_images=False)
-    assert len(paths) == 3
+    assert len(paths) == len(THUMBNAIL_SOURCES)
 
 
 def test_extract_previews_filename_prefix(project, tmp_path):
@@ -251,7 +258,7 @@ def test_extract_previews_filename_prefix(project, tmp_path):
     names = [p.name for p in paths]
     assert all("__" in name for name in names)
     prefixes = {name.split("__")[0] for name in names}
-    assert prefixes == {"schematic", "board", "project"}
+    assert prefixes == THUMBNAIL_SOURCES
 
 
 def test_extract_previews_creates_dest_dir(project, tmp_path):
